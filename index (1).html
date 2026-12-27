@@ -1,0 +1,79 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="apple-mobile-web-app-capable" content="yes"><title>Greyline</title>
+<style>
+:root{--bg:#ececec;--card:#fff;--ink:#141414;--mute:#6b6b6b;--line:#d6d6d6}
+.dark{--bg:#161616;--card:#242424;--ink:#eee;--mute:#a0a0a0;--line:#3a3a3a}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 -apple-system,system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:calc(14px + env(safe-area-inset-top)) 16px 120px}
+h1{font-size:32px;letter-spacing:-.03em;margin:6px 0 14px}h2{font-size:18px;margin:22px 0 8px}p{color:var(--mute);margin:4px 0}
+button,input,textarea,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:30px;padding:11px 16px}
+input,textarea,select{width:100%;border-radius:14px;margin-bottom:8px}input[type=range]{padding:0;accent-color:#777}
+button.go,button.on{background:var(--ink);color:var(--bg)}.wide{width:100%;margin-top:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:16px;margin-bottom:10px}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}.split{justify-content:space-between}
+.dial{width:270px;height:270px;border-radius:50%;margin:8px auto 16px;display:grid;place-items:center;background:conic-gradient(var(--ink) calc(var(--p)*1%),var(--line) 0)}
+.dial div{width:242px;height:242px;border-radius:50%;background:var(--bg);display:grid;place-content:center;text-align:center}
+.big{font-size:56px;font-weight:200;font-variant-numeric:tabular-nums;text-align:center}
+.scroll{display:flex;gap:10px;overflow-x:auto}.scroll .card{min-width:170px}
+.bars{display:flex;align-items:flex-end;gap:8px;height:130px}.bars i{flex:1;background:var(--ink);border-radius:8px 8px 2px 2px;min-height:4px}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;justify-content:center;gap:8px;padding:10px 10px calc(10px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--line)}
+</style></head><body><main id="m"></main><nav id="n"></nav><script>
+const Q=[['What should I call you?','t'],['How old are you?','r',13,80,25],['What do you want from this app?','c','Deep work|Better sleep|Less scrolling|Quit porn|Learn to code'],['What is your biggest goal for the next 6 months?','t'],['Why does that goal matter to you?','t'],['Who benefits if you reach it?','c','Me|Family|Future users|Friends'],['Hours of phone use on a normal day?','r',0,16,5],['Which pulls you in most?','c','YouTube|TikTok|Reels|Games|Messages|Adult sites'],['When is it hardest?','c','Waking up|During work|Evenings|In bed|Holidays'],['Where are you when it happens?','c','Bed|Desk|Sofa|Toilet|Out'],['What feeling comes just before?','c','Bored|Tired|Stressed|Lonely|Avoiding a task'],['What are you usually putting off?','t'],['How do you feel afterwards?','c','Fine|Flat|Guilty|Frustrated|Rested'],['What has stopped you acting on this?','t'],['What have you already tried?','c','Screen Time|Deleting apps|Willpower|Another blocker|Nothing yet'],['Why did that stop working?','t'],['How confident are you about changing? (1–10)','r',1,10,6],['What would make that number one higher?','t'],['When do you go to sleep? (24h hour)','r',0,23,23],['How many hours do you sleep?','r',3,12,7],['Pick swaps for an urge','c','Read a book|Walk|Push-ups|Code 10 minutes|Call someone|Drink water'],['Who could you tell when it is hard?','t'],['What does a good day look like?','t'],['What is one small thing you will do tomorrow?','t'],['Finish this: I am someone who…','t']];
+const G=['Socials','Video','Games','Messages','Adult sites'],T=[['Free mornings','06:00','10:00'],['Deep work','09:00','17:00'],['Study','18:00','20:00'],['Wind down','21:00','07:00']];
+let S={a:[],i:0,end:0,len:30,mode:'Balanced',mins:0,urges:0,breaks:0,lock:'',exit:0,log:{},rules:[],dark:false,group:['Socials','Video']};
+try{Object.assign(S,JSON.parse(localStorage.getItem('greyline')||'{}'))}catch(e){}
+let tab='Home',gate=null;const $=id=>document.getElementById(id);
+const save=()=>{try{localStorage.setItem('greyline',JSON.stringify(S))}catch(e){}};
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const btn=(t,a,c='')=>`<button class="${c}" data-a="${a}">${t}</button>`;
+const clock=ms=>{let s=Math.max(0,Math.ceil(ms/1000)),h=s/3600|0,p=x=>String(x).padStart(2,'0');return(h?h+':':'')+p(s/60%60|0)+':'+p(s%60)};
+function ask(){const i=S.i,[q,t,x,y,d]=Q[i],v=S.a[i];let h=t=='t'?`<textarea id="v" rows="3">${esc(v)}</textarea>`:t=='r'?`<div class="big" id="o">${v??d}</div><input id="v" type="range" min="${x}" max="${y}" value="${v??d}" oninput="o.textContent=value">`:'<div class="row">'+x.split('|').map(c=>`<button data-c="${c}" class="${(v||[]).includes(c)?'on':''}">${c}</button>`).join('')+'</div>';
+$('m').innerHTML=`<progress max="25" value="${i+1}" style="width:100%"></progress><p>${i+1} of 25</p><h1>${q}</h1>${h}${btn('Next','next','go wide')}<div class="row wide">${i?btn('Back','back'):''}${btn('Skip','skip')}</div>`}
+const active=r=>{const d=new Date(),n=String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0');return r.s<r.e?n>=r.s&&n<r.e:n>=r.s||n<r.e};
+function rule(r,k){return`<div class="card row split"><div><b>${esc(r.n)}</b><p>${esc(r.s?r.s+'–'+r.e:r.t)}</p><p>${esc((r.g||[]).join(', '))}</p></div>${btn('Remove','del:'+k)}</div>`}
+function puzzle(){const left=gate.at-Date.now();if(left>0)return`<h1>Pause first</h1><p>Breathe. Do you still want to stop?</p><div class="big" id="w">${clock(left)}</div>${btn('Stay focused','stay','go wide')}`;
+if(!gate.d)gate.d=2+Math.random()*7|0;const o=[gate.d-1,gate.d,gate.d+1].sort(()=>Math.random()-.5);
+return`<h1>Count the dots</h1><p>Round ${gate.r+1} of 3</p><div class="card big">${'• '.repeat(gate.d)}</div><div class="row">${o.map(x=>btn(x,'dot:'+x)).join('')}</div>${btn('Stay focused','stay','go wide')}`}
+function draw(){document.body.className=S.dark?'dark':'';$('n').style.display=S.i<25||gate?'none':'flex';if(S.i<25)return ask();
+const now=Date.now(),today=new Date().toDateString();
+if(S.end&&(now>=S.end||(S.exit&&now>=S.exit))){if(now>=S.end){S.mins+=S.len;S.log[today]=(S.log[today]||0)+S.len}S.end=S.exit=0;gate=null;save()}
+if(gate){$('m').innerHTML=puzzle();return}
+$('n').innerHTML=['Home','Rules','Insights','Me'].map(t=>btn(t,'tab:'+t,t==tab?'on':'')).join('');
+const on=S.end>now,left=on?S.end-now:S.len*60000;let h='';
+if(tab=='Home'){const sw=S.a[20]?.length?S.a[20]:['Read a book','Walk','Push-ups'];
+h=`<div class="row split"><h1>Greyline</h1><b>${S.mins} min focused</b></div>
+<div class="dial" id="d" style="--p:${on?Math.min(100,left/(S.len*600)):100}"><div><div class="big" id="c">${clock(left)}</div><p>${on?'Stay with it':'Ready'}</p></div></div>
+${on?(S.mode=='Locked In'?(S.exit?`<p>Emergency exit in <b id="e">${clock(S.exit-now)}</b></p>${btn('Stay focused','stay','go wide')}`:btn('Start 30-minute emergency exit','exit','wide')):btn('Take a break','stop','wide'))
+:`<div class="row">${btn('−','len:-5')}<b>${S.len} min</b>${btn('+','len:5')}</div><div class="row wide">${['Flexible','Balanced','Locked In'].map(x=>btn(x,'mode:'+x,S.mode==x?'on':'')).join('')}</div>${btn('▶ Start timer','start','go wide')}`}
+${btn('I have an urge to scroll','urge','wide')}${S.lock==today?`<div class="card wide"><b>Phone stays down today. Try one:</b><p>${esc(sw.join(', '))}</p></div>`:''}
+<p>Tracks your commitment only. It can’t block apps or sites.</p>`}
+if(tab=='Rules'){const list=f=>S.rules.map((r,k)=>f(r)?rule(r,k):'').join('')||'<p>Nothing here yet.</p>';
+h=`<h1>Rules</h1><h2>Now</h2>${list(r=>r.s&&active(r))}<h2>Later</h2>${list(r=>!r.s||!active(r))}
+<h2>Templates</h2><div class="scroll">${T.map((t,k)=>`<div class="card"><b>${t[0]}</b><p>${t[1]}–${t[2]}</p>${btn('Add','tpl:'+k,'wide')}</div>`).join('')}</div>
+<h2>New rule</h2><input id="rn" placeholder="Name"><input id="rs" type="time" value="09:00" aria-label="Start"><input id="re" type="time" value="17:00" aria-label="End">
+<p>Apps to stay away from</p><div class="row">${G.map(g=>btn(g,'grp:'+g,S.group.includes(g)?'on':'')).join('')}</div>${btn('Create rule','add','go wide')}<p>Rules are a plan. Start the timer yourself.</p>`}
+if(tab=='Insights'){const days=[...Array(7)].map((_,k)=>new Date(now-(6-k)*864e5)),v=days.map(d=>S.log[d.toDateString()]||0),max=Math.max(30,...v);
+h=`<h1>Insights</h1><div class="card"><b>Focus, last 7 days</b><div class="bars">${v.map(x=>`<i style="height:${x/max*100}%"></i>`).join('')}</div><div class="row split">${days.map(d=>`<p>${'SMTWTFS'[d.getDay()]}</p>`).join('')}</div></div>
+<div class="card row split"><b>Urges noticed</b><b>${S.urges}</b></div><div class="card row split"><b>Breaks taken</b><b>${S.breaks}</b></div>`}
+if(tab=='Me')h=`<h1>${esc(S.a[0]||'You')}</h1><div class="card"><b>Your goal</b><p>${esc(S.a[3]||'Not set yet')}</p><b>Why it matters</b><p>${esc(S.a[4]||'Not set yet')}</p></div>${btn(S.dark?'Use light theme':'Use dark theme','dark','wide')}${btn('Review my answers','redo','wide')}`;
+$('m').innerHTML=h}
+document.body.onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c){b.classList.toggle('on');return}
+const d=b.dataset.a||'',k=d.indexOf(':'),a=k<0?d:d.slice(0,k),x=d.slice(k+1);
+if(a=='next'){S.a[S.i]=Q[S.i][1]=='c'?[...document.querySelectorAll('[data-c].on')].map(z=>z.dataset.c):$('v').value;S.i++}
+if(a=='skip')S.i++;if(a=='back')S.i--;if(a=='redo')S.i=0;if(a=='tab')tab=x;if(a=='mode')S.mode=x;if(a=='dark')S.dark=!S.dark;
+if(a=='len')S.len=Math.max(5,Math.min(180,S.len+ +x));
+if(a=='start'){S.end=Date.now()+S.len*60000;S.exit=0}
+if(a=='stop')gate={r:0,at:Date.now()+(S.mode=='Flexible'?5:15*(S.breaks+1))*1000};
+if(a=='stay'){gate=null;S.exit=0}
+if(a=='dot'){if(+x==gate.d){gate.r++;gate.d=0}if(gate.r==3){gate=null;S.end=0;S.breaks++}}
+if(a=='exit')S.exit=Date.now()+18e5;
+if(a=='urge'){S.urges++;S.lock=new Date().toDateString()}
+if(a=='del')S.rules.splice(+x,1);
+if(a=='grp')return void(b.classList.toggle('on'),S.group=S.group.includes(x)?S.group.filter(g=>g!=x):[...S.group,x],save());
+if(a=='tpl'){const t=T[+x];S.rules.push({n:t[0],s:t[1],e:t[2],g:[...S.group]})}
+if(a=='add'&&$('rn').value.trim()&&$('rs').value&&$('re').value)S.rules.push({n:$('rn').value,s:$('rs').value,e:$('re').value,g:[...S.group]});
+save();draw()};
+setInterval(()=>{if(S.i<25)return;const now=Date.now();if(gate&&$('w')){if(now>=gate.at)draw();else $('w').textContent=clock(gate.at-now)}
+if(!S.end)return;if(now>=S.end||(S.exit&&now>=S.exit))return draw();
+if(!gate&&tab=='Home'){$('c').textContent=clock(S.end-now);$('d').style.setProperty('--p',(S.end-now)/(S.len*600));if($('e'))$('e').textContent=clock(S.exit-now)}},500);
+draw();
+</script></body></html>
